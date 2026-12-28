@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>小説シーン補助ツール</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", Meiryo, sans-serif;
+    background: #1a1a2e;
+    color: #eee;
+    min-height: 100vh;
+    padding: 16px;
+  }
+  .container {
+    max-width: 700px;
+    margin: 0 auto;
+  }
+  h1 { text-align: center; margin-bottom: 20px; font-size: 1.6rem; }
+  label { display: block; margin: 12px 0 6px; font-weight: bold; }
+  input, textarea {
+    width: 100%;
+    padding: 12px;
+    border: none;
+    border-radius: 8px;
+    background: #2a2a4e;
+    color: #fff;
+    font-size: 1rem;
+  }
+  textarea { min-height: 100px; resize: vertical; }
+  .char-list { margin: 8px 0; }
+  .char-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .char-item input { flex: 1; }
+  .btn {
+    padding: 10px 16px;
+    border: none;
+    border-radius: 8px;
+    background: #4a6fa5;
+    color: white;
+    cursor: pointer;
+    font-size: 0.95rem;
+  }
+  .btn.small { padding: 8px 12px; }
+  .btn.danger { background: #c44; }
+  .btn.success { background: #2a8; }
+  .btn-group { display: flex; gap: 8px; margin: 16px 0; flex-wrap: wrap; }
+  #output {
+    margin-top: 20px;
+    padding: 16px;
+    background: #2a2a4e;
+    border-radius: 8px;
+    white-space: pre-wrap;
+    line-height: 1.7;
+    min-height: 120px;
+  }
+  .copy-btn { margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>小説シーン補助ツール</h1>
+
+  <label>主人公の名前</label>
+  <input type="text" id="protagonist" placeholder="例：佐藤 健">
+
+  <label>登場人物（モブ）</label>
+  <div id="charList" class="char-list"></div>
+  <button class="btn small" onclick="addCharacter()">＋ キャラを追加</button>
+
+  <label>場所</label>
+  <input type="text" id="location" placeholder="例：放課後の教室、夜の路地裏">
+
+  <label>シーンの内容</label>
+  <textarea id="content" placeholder="例：主人公がモブに話しかけられ、少し照れながら会話する。外は雨が降っている。"></textarea>
+
+  <div class="btn-group">
+    <button class="btn success" onclick="generate()">シーンを生成</button>
+    <button class="btn" onclick="clearAll()">クリア</button>
+  </div>
+
+  <div id="output">ここに生成された文章が表示されます</div>
+  <button class="btn copy-btn" onclick="copyOutput()">コピーする</button>
+</div>
+
+<script>
+let characters = [];
+
+function addCharacter(name = '') {
+  const id = Date.now();
+  characters.push({ id, name });
+  renderCharacters();
+}
+
+function removeCharacter(id) {
+  characters = characters.filter(c => c.id !== id);
+  renderCharacters();
+}
+
+function renderCharacters() {
+  const list = document.getElementById('charList');
+  list.innerHTML = '';
+  characters.forEach(char => {
+    const div = document.createElement('div');
+    div.className = 'char-item';
+    div.innerHTML = `
+      <input type="text" value="${char.name}" placeholder="キャラ名" oninput="updateChar(${char.id}, this.value)">
+      <button class="btn small danger" onclick="removeCharacter(${char.id})">削除</button>
+    `;
+    list.appendChild(div);
+  });
+}
+
+function updateChar(id, value) {
+  const char = characters.find(c => c.id === id);
+  if (char) char.name = value;
+}
+
+function generate() {
+  const protag = document.getElementById('protagonist').value.trim();
+  const location = document.getElementById('location').value.trim();
+  const content = document.getElementById('content').value.trim();
+
+  if (!protag || !location || !content) {
+    alert('主人公・場所・内容は入力してください');
+    return;
+  }
+
+  const mobs = characters.map(c => c.name.trim()).filter(n => n);
+  const charText = mobs.length > 0
+    ? `登場人物：${protag}（主人公）、${mobs.join('、')}`
+    : `主人公：${protag}`;
+
+  const prompt = `以下の条件で小説のシーンを書いてください。
+
+${charText}
+場所：${location}
+内容：${content}
+
+自然で読みやすい文章で、情景描写と会話をバランスよく含めて描写してください。`;
+
+  document.getElementById('output').textContent = prompt;
+}
+
+function copyOutput() {
+  const text = document.getElementById('output').textContent;
+  if (!text || text.includes('ここに生成')) {
+    alert('先に生成してください');
+    return;
+  }
+  navigator.clipboard.writeText(text).then(() => {
+    alert('コピーしました');
+  }).catch(() => {
+    // フォールバック
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    alert('コピーしました');
+  });
+}
+
+function clearAll() {
+  document.getElementById('protagonist').value = '';
+  document.getElementById('location').value = '';
+  document.getElementById('content').value = '';
+  characters = [];
+  renderCharacters();
+  document.getElementById('output').textContent = 'ここに生成された文章が表示されます';
+}
+
+// 初期で1つモブ欄を出しておく
+addCharacter();
+</script>
+</body>
+</html>
